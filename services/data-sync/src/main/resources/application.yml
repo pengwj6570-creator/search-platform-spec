@@ -1,3 +1,17 @@
+# ============================================================================
+# Data Sync Service Configuration
+# ============================================================================
+# This service consumes CDC events from Kafka and syncs data to OpenSearch.
+#
+# Vectorization Modes:
+#   1. Memory Queue (default): Simple in-memory queue, not persistent
+#      Set: vectorization.kafka.enabled=false
+#
+#   2. Kafka Queue (production): Persistent queue, horizontal scaling
+#      Set: vectorization.kafka.enabled=true
+#      Requires: Kafka topic 'vector-tasks' created
+# ============================================================================
+
 server:
   port: 8081
 
@@ -46,6 +60,15 @@ kafka:
       enable:
         auto:
           commit: true
+  # Vectorization queue topic
+  topic:
+    vectorization: vector-tasks
+  # Vectorization consumer config
+  consumer:
+    vectorization:
+      group:
+        id: vectorization-group
+      instances: 1
 
 # OpenSearch Configuration
 opensearch:
@@ -60,11 +83,29 @@ opensearch:
 vectorization:
   async:
     enabled: true
+  # Kafka backend for persistent queue (set to true for production)
+  kafka:
+    enabled: false
+    # Note: To enable Kafka mode, change to 'true' and ensure topic exists:
+    # kafka-topics --bootstrap-server localhost:9092 --create --topic vector-tasks --partitions 3
 
 # Vector Service Configuration
 vector:
   service:
     url: http://localhost:8083
+
+# Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}
 
 # Data Sources Configuration (example)
 datasources:
