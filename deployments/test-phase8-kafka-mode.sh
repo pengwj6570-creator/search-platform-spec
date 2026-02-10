@@ -19,7 +19,7 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 REMOTE_HOST="${1:-ubuntu@129.226.60.225}"
-REMOTE_IP="${HOST##*@}"
+REMOTE_IP="${REMOTE_HOST##*@}"
 
 echo "========================================"
 echo "Phase 8 生产就绪验证"
