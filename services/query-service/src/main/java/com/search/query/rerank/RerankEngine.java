@@ -1,10 +1,12 @@
 package com.search.query.rerank;
 
+import com.search.query.personal.UserProfileService;
 import com.search.query.recall.RecallResult;
 import org.opensearch.client.opensearch.OpenSearchClient;
 import org.opensearch.client.opensearch.core.GetResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
@@ -14,15 +16,21 @@ import java.util.stream.Collectors;
  * Rerank engine for fine-tuning search results
  *
  * Applies configurable ranking factors to reorder recall results.
+ * Supports personalization based on user history.
  */
 @Component
 public class RerankEngine {
 
     private static final Logger log = LoggerFactory.getLogger(RerankEngine.class);
 
+    private static final double PERSONALIZATION_WEIGHT = 0.2; // Weight for personalization score
+
     private final OpenSearchClient client;
     private final SortRuleLoader ruleLoader;
     private final String indexPrefix;
+
+    @Autowired(required = false)
+    private UserProfileService userProfileService;
 
     public RerankEngine(OpenSearchClient client, SortRuleLoader ruleLoader) {
         this.client = client;
@@ -85,6 +93,63 @@ public class RerankEngine {
                     Map<String, Object> doc = docs.get(result.getId());
                     float newScore = calculateScore(result, doc, rule);
                     return new RecallResult(result.getId(), newScore, "rerank");
+                })
+                .sorted((a, b) -> Float.compare(b.getScore(), a.getScore()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Rerank with personalization based on user history
+     *
+     * @param appKey the application key
+     * @param candidates the recall results to rerank
+     * @param userId the user ID for personalization (can be null)
+     * @return reranked results with personalization applied
+     */
+    public List<RecallResult> rerankWithPersonalization(String appKey, List<RecallResult> candidates, String userId) {
+        if (candidates == null || candidates.isEmpty()) {
+            return List.of();
+        }
+
+        // First, apply standard reranking
+        List<RecallResult> reranked = rerank(appKey, candidates);
+
+        // Apply personalization if userId is provided and service is available
+        if (userId != null && !userId.isEmpty() && userProfileService != null) {
+            return applyPersonalization(reranked, userId);
+        }
+
+        return reranked;
+    }
+
+    /**
+     * Apply personalization scores to results
+     *
+     * @param results the reranked results
+     * @param userId the user ID
+     * @return results with personalization applied
+     */
+    private List<RecallResult> applyPersonalization(List<RecallResult> results, String userId) {
+        // Get recent clicks for this user
+        List<String> recentClicks = userProfileService.getRecentClicks(userId, 20);
+
+        if (recentClicks.isEmpty()) {
+            return results; // No personalization data
+        }
+
+        // Apply personalization boost
+        return results.stream()
+                .map(result -> {
+                    double personalizationScore = userProfileService.getPersonalizationScore(
+                            userId, result.getId(), null);
+
+                    if (personalizationScore > 0) {
+                        // Apply personalization boost to the score
+                        float boostedScore = result.getScore() +
+                                (float) (personalizationScore * PERSONALIZATION_WEIGHT * result.getScore());
+                        return new RecallResult(result.getId(), boostedScore, "personalized");
+                    }
+                    return result;
                 })
                 .sorted((a, b) -> Float.compare(b.getScore(), a.getScore()))
                 .collect(Collectors.toList());
