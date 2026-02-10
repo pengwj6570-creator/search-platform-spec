@@ -52,6 +52,18 @@ public class SearchRequest {
     private int pageSize = 20;
 
     /**
+     * A/B test experiment ID
+     */
+    @JsonProperty("experimentId")
+    private String experimentId;
+
+    /**
+     * User ID for personalization and A/B testing
+     */
+    @JsonProperty("userId")
+    private String userId;
+
+    /**
      * Recall strategy configuration
      */
     public static class RecallStrategy {
@@ -236,5 +248,21 @@ public class SearchRequest {
 
     public void setPageSize(int pageSize) {
         this.pageSize = pageSize;
+    }
+
+    public String getExperimentId() {
+        return experimentId;
+    }
+
+    public void setExperimentId(String experimentId) {
+        this.experimentId = experimentId;
+    }
+
+    public String getUserId() {
+        return userId;
+    }
+
+    public void setUserId(String userId) {
+        this.userId = userId;
     }
 }

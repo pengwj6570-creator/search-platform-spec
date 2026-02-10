@@ -1,5 +1,7 @@
 package com.search.query.service;
 
+import com.search.query.abtest.ExperimentConfig;
+import com.search.query.abtest.ExperimentService;
 import com.search.query.cache.SearchCacheService;
 import com.search.query.model.SearchRequest;
 import com.search.query.model.SearchResponse;
@@ -40,6 +42,9 @@ public class SearchService {
     @Autowired(required = false)
     private SpellCheckService spellCheckService;
 
+    @Autowired(required = false)
+    private ExperimentService experimentService;
+
     public SearchService(OpenSearchClient client) {
         this.client = client;
         this.indexPrefix = "search";
@@ -66,6 +71,23 @@ public class SearchService {
 
         try {
             String indexName = getIndexName(request.getAppKey());
+
+            // Check for A/B test experiment
+            String variantName = null;
+            Map<String, Object> variantConfig = Map.of();
+            if (request.getExperimentId() != null && experimentService != null) {
+                ExperimentConfig experiment = experimentService.getExperiment(request.getExperimentId());
+                if (experiment != null) {
+                    // Generate user ID from request (in real scenario, from authentication)
+                    String userId = getUserIdFromRequest(request);
+                    variantName = experimentService.assignVariant(userId, experiment);
+                    if (variantName != null) {
+                        variantConfig = experimentService.getVariantConfig(variantName, experiment);
+                        log.debug("A/B test: experiment={}, variant={}, user={}",
+                            request.getExperimentId(), variantName, userId);
+                    }
+                }
+            }
 
             // Build the OpenSearch query
             org.opensearch.client.opensearch.core.SearchRequest.Builder searchBuilder =
@@ -183,5 +205,20 @@ public class SearchService {
             return indexPrefix + "_default";
         }
         return indexPrefix + "_" + appKey.toLowerCase();
+    }
+
+    /**
+     * Get user ID from request for A/B testing
+     *
+     * In production, this would come from authentication context.
+     * For now, use userId from request or generate one from appKey.
+     */
+    private String getUserIdFromRequest(SearchRequest request) {
+        if (request.getUserId() != null && !request.getUserId().isEmpty()) {
+            return request.getUserId();
+        }
+        // Fallback to a generated ID based on appKey
+        // In production, this should come from authentication
+        return "user_" + (request.getAppKey() != null ? request.getAppKey() : "default");
     }
 }
