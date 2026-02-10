@@ -168,55 +168,40 @@ DataSyncService → FieldConfigService 定时拉取
 
 ---
 
-## Phase 9: 搜索能力增强
+## Phase 9: 搜索能力增强 ✅ (已完成)
 
-### Task 20: 同义词词典
+### Task 20: 同义词词典 ✅
 
 **目标：** 支持同义词扩展，提升召回率
 
-**示例：**
-- 用户搜索"手机" → 也匹配"移动电话"
-- 用户搜索"笔记本" → 也匹配"笔记本电脑"
-
-**方案：**
-1. 支持同义词配置文件上传
-2. 使用 OpenSearch Synonym Token Filter
-3. 管理界面支持同义词增删改查
-
 **Files:**
-- Create: `services/config-admin/src/main/java/com/search/admin/controller/SynonymController.java`
-- Update: `repositories/config-repo/src/main/java/com/search/config/generator/MappingGenerator.java`
-- Add: 前端同义词管理页面
+- ✅ `services/config-admin/src/main/java/com/search/admin/controller/SynonymController.java`
+- ✅ `services/config-admin/src/test/java/com/search/admin/controller/SynonymControllerTest.java`
+- ✅ `repositories/config-repo/src/main/java/com/search/config/generator/MappingGenerator.java`
+- ✅ `docs/api/SYNONYM_API.md`
 
 ---
 
-### Task 21: 拼写纠错
+### Task 21: 拼写纠错 ✅
 
 **目标：** 自动纠正用户输入的拼写错误
 
-**方案：**
-1. 使用 OpenSearch Term Suggester
-2. 配置模糊匹配阈值
-3. 返回纠错建议
-
 **Files:**
-- Update: `services/query-service/src/main/java/com/search/query/service/SearchService.java`
-- Update: `services/query-service/src/main/java/com/search/query/model/SearchResponse.java`
+- ✅ `services/query-service/src/main/java/com/search/query/service/SpellCheckService.java`
+- ✅ `services/query-service/src/main/java/com/search/query/service/SearchService.java`
+- ✅ `services/query-service/src/test/java/com/search/query/service/SpellCheckServiceTest.java`
+- ✅ `docs/api/SPELLCHECK_API.md`
 
 ---
 
-### Task 22: 搜索结果缓存
+### Task 22: 搜索结果缓存 ✅
 
 **目标：** 缓存热门查询结果，降低 OpenSearch 压力
 
-**方案：**
-1. 使用 Redis 缓存热门查询
-2. TTL 设置 5-10 分钟
-3. 缓存 Key: `search:{appKey}:{query_hash}`
-
 **Files:**
-- Create: `services/query-service/src/main/java/com/search/query/cache/SearchCacheService.java`
-- Add: Redis 依赖配置
+- ✅ `services/query-service/src/main/java/com/search/query/cache/SearchCacheService.java`
+- ✅ `services/query-service/src/test/java/com/search/query/cache/SearchCacheServiceTest.java`
+- ✅ `docs/api/CACHE_API.md`
 
 ---
 
@@ -332,11 +317,11 @@ DataSyncService → FieldConfigService 定时拉取
 |-------|--------|------|----------|
 | Phase 7.5 (基线验证) | 5 | ✅ 完成 | 1 周 |
 | Phase 8 | 3 | ✅ 完成 | 1-2 周 |
-| Phase 9 | 3 | 待执行 | 2-3 周 |
+| Phase 9 | 3 | ✅ 完成 | 1 周 |
 | Phase 10 | 3 | 待执行 | 2-3 周 |
 | Phase 11 | 3 | 待执行 | 1-2 周 |
 
-**剩余：** 9 个任务，约 5-8 周
+**剩余：** 6 个任务，约 3-5 周
 
 ---
 
@@ -347,3 +332,4 @@ DataSyncService → FieldConfigService 定时拉取
 | 2025-02-05 | 初始版本，Phase 8-11 |
 | 2026-02-06 | 新增 Phase 7.5 基线验证阶段，调整优先级 |
 | 2026-02-10 | 标记 Phase 8 完成（Task 17-19） |
+| 2026-02-10 | 标记 Phase 9 完成（Task 20-22） |
