@@ -94,6 +94,19 @@ vector:
   service:
     url: http://localhost:8083
 
+# Config Admin Service (for field configuration)
+# The data-sync service loads vectorization field config from Config Admin
+config:
+  admin:
+    url: http://config-admin:8080  # Docker: use service name
+    # url: http://localhost:8080   # Local: use localhost
+
+# Field Configuration
+field:
+  config:
+    remote:
+      enabled: true  # Set to false to use default config only
+
 # Actuator Configuration
 management:
   endpoints:
