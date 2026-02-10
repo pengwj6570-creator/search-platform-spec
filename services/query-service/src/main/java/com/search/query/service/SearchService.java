@@ -1,11 +1,14 @@
 package com.search.query.service;
 
+import com.search.query.cache.SearchCacheService;
 import com.search.query.model.SearchRequest;
 import com.search.query.model.SearchResponse;
 import org.opensearch.client.opensearch.OpenSearchClient;
+import org.opensearch.client.opensearch._types.query_dsl.Query;
 import org.opensearch.client.opensearch.core.search.Hit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -15,6 +18,13 @@ import java.util.stream.Collectors;
 
 /**
  * Search service for executing queries against OpenSearch
+ *
+ * Supports:
+ * - Full-text search with fuzzy matching for spell tolerance
+ * - Multi-field search with field boosting
+ * - Result caching for improved performance
+ * - Sorting and pagination
+ * - Spell check suggestions
  */
 @Service
 public class SearchService {
@@ -23,6 +33,12 @@ public class SearchService {
 
     private final OpenSearchClient client;
     private final String indexPrefix;
+
+    @Autowired(required = false)
+    private SearchCacheService cacheService;
+
+    @Autowired(required = false)
+    private SpellCheckService spellCheckService;
 
     public SearchService(OpenSearchClient client) {
         this.client = client;
@@ -38,6 +54,16 @@ public class SearchService {
     public SearchResponse search(SearchRequest request) {
         long startTime = System.currentTimeMillis();
 
+        // Try cache first
+        if (cacheService != null) {
+            SearchResponse cached = cacheService.get(request);
+            if (cached != null) {
+                cached.setTook(System.currentTimeMillis() - startTime);
+                log.debug("Cache hit for query: {}", request.getQuery());
+                return cached;
+            }
+        }
+
         try {
             String indexName = getIndexName(request.getAppKey());
 
@@ -48,8 +74,9 @@ public class SearchService {
                     .from((request.getPage() - 1) * request.getPageSize())
                     .size(request.getPageSize());
 
-            // Build query based on request
-            searchBuilder.query(buildQuery(request));
+            // Build query based on request with fuzziness for spell tolerance
+            Query query = buildQuery(request);
+            searchBuilder.query(query);
 
             // Add sorting if specified
             if (request.getSort() != null && request.getSort().getField() != null) {
@@ -82,6 +109,29 @@ public class SearchService {
             log.info("Search completed: appKey={}, query={}, total={}, took={}ms",
                     request.getAppKey(), request.getQuery(), result.getTotal(), result.getTook());
 
+            // Add spell check suggestions if available
+            if (spellCheckService != null && spellCheckService.isEnabled()) {
+                List<SearchResponse.Suggestion> suggestions = spellCheckService.getSuggestions(
+                    request.getAppKey(), request.getQuery());
+
+                if (!suggestions.isEmpty()) {
+                    result.setSuggestions(suggestions);
+                }
+
+                // Set did you mean if results are low
+                String didYouMean = spellCheckService.getDidYouMean(
+                    request.getAppKey(), request.getQuery(), (int) result.getTotal());
+
+                if (didYouMean != null) {
+                    result.setDidYouMean(didYouMean);
+                }
+            }
+
+            // Cache the result
+            if (cacheService != null) {
+                cacheService.put(request, result);
+            }
+
             return result;
 
         } catch (Exception e) {
@@ -92,19 +142,24 @@ public class SearchService {
 
     /**
      * Build the query DSL from search request
+     *
+     * Uses multi_match with fuzziness for spell-tolerant search
      */
-    private org.opensearch.client.opensearch._types.query_dsl.Query buildQuery(
-            SearchRequest request) {
+    private Query buildQuery(SearchRequest request) {
 
         if (request.getQuery() == null || request.getQuery().isEmpty()) {
-            return org.opensearch.client.opensearch._types.query_dsl.Query.of(q -> q.matchAll(m -> m));
+            return Query.of(q -> q.matchAll(m -> m));
         }
 
-        // Build a simple string query for text search
-        return org.opensearch.client.opensearch._types.query_dsl.Query.of(q -> q
-                .simpleQueryString(s -> s
+        // Use multi_match with fuzziness for spell-tolerant search
+        // fuzziness="AUTO" allows for typos (1-2 character edits depending on word length)
+        // prefixLength=2 requires first 2 characters to match exactly
+        return Query.of(q -> q
+                .multiMatch(m -> m
                         .fields("title^2", "description", "content")
                         .query(request.getQuery())
+                        .fuzziness("AUTO")
+                        .prefixLength(2)
                 )
         );
     }
