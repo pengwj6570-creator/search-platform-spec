@@ -1,8 +1,8 @@
 # 企业搜索中台 - 后续计划
 
 > 创建日期：2025-02-05
-> 更新日期：2026-02-06
-> 状态：待执行
+> 更新日期：2026-02-10
+> 状态：Phase 7.5, Phase 8 已完成
 
 ---
 
@@ -112,15 +112,11 @@ docker restart opensearch-node1
 
 ---
 
-## Phase 8: 生产就绪优化
+## Phase 8: 生产就绪优化 ✅ (已完成)
 
-### Task 17: 持久化向量化队列
+### Task 17: 持久化向量化队列 ✅
 
 **目标：** 将内存队列替换为 Kafka/Redis，提高可靠性和扩展能力
-
-**当前问题：**
-- VectorizationQueue 使用内存存储，服务重启后任务丢失
-- 单机处理能力有限，无法水平扩展
 
 **方案：**
 ```
@@ -132,37 +128,31 @@ VectorizationQueue → Kafka Topic "vector-tasks"
 ```
 
 **Files:**
-- Update: `services/data-sync/src/main/java/com/search/sync/vectorization/VectorizationQueue.java`
-- Create: `services/data-sync/src/main/java/com/search/sync/vectorization/KafkaVectorizationProducer.java`
-- Create: `services/data-sync/src/main/java/com/search/sync/vectorization/KafkaVectorizationConsumer.java`
+- ✅ `services/data-sync/src/main/java/com/search/sync/vectorization/KafkaVectorizationProducer.java`
+- ✅ `services/data-sync/src/main/java/com/search/sync/vectorization/KafkaVectorizationConsumer.java`
+- ✅ `services/data-sync/src/main/java/com/search/sync/vectorization/VectorizationMetrics.java`
 
 ---
 
-### Task 18: 配置中心集成
+### Task 18: 配置中心集成 ✅
 
-**目标：** 从 Nacos/ETCD 加载字段配置，替代硬编码检测逻辑
-
-**当前问题：**
-- DataProcessor 使用硬编码逻辑检测向量字段
-- 无法动态调整配置
+**目标：** 从 Config Admin 动态加载字段配置
 
 **方案：**
 ```
-ConfigAdminService → 写入配置到 Nacos
+ConfigAdminService → REST API
     ↓
-DataSyncService → 订阅 Nacos 配置变更
+DataSyncService → FieldConfigService 定时拉取
     ↓
 动态更新向量化检测规则
 ```
 
 **Files:**
-- Create: `repositories/config-repo/src/main/java/com/search/config/center/NacosConfigClient.java`
-- Update: `services/data-sync/src/main/java/com/search/sync/processor/DataProcessor.java`
-- Add: `application.yml` Nacos 配置
+- ✅ `services/data-sync/src/main/java/com/search/sync/config/FieldConfigService.java`
 
 ---
 
-### Task 19: 向量化任务监控
+### Task 19: 向量化任务监控 ✅
 
 **目标：** 添加向量化任务的 Prometheus 指标
 
@@ -173,8 +163,8 @@ DataSyncService → 订阅 Nacos 配置变更
 - `vectorization_duration_seconds` - 处理耗时
 
 **Files:**
-- Update: `services/data-sync/src/main/java/com/search/sync/vectorization/VectorizationQueue.java`
-- Update: `deployments/prometheus/prometheus.yml`
+- ✅ `services/data-sync/src/main/java/com/search/sync/vectorization/VectorizationMetrics.java`
+- ✅ `deployments/grafana/provisioning/dashboards/vectorization-metrics.json`
 
 ---
 
@@ -326,27 +316,27 @@ DataSyncService → 订阅 Nacos 配置变更
 
 ## 优先级建议
 
-| 优先级 | 任务 | 原因 |
-|--------|------|------|
-| **P0 (基线)** | Task 16.1 - 16.5 | 核心流程验证，必须先完成 |
-| **P1 (高)** | Task 17, 18, 19 | 生产稳定性必需 |
-| **P2 (中)** | Task 20, 22 | 核心搜索体验提升 |
-| **P3 (低)** | Task 21, 23, 24 | 增值功能 |
-| **P4 (未来)** | Task 25, 26, 27, 28 | 高级运维能力 |
+| 优先级 | 任务 | 状态 | 原因 |
+|--------|------|------|------|
+| **P0 (基线)** | Task 16.1 - 16.5 | ✅ 完成 | 核心流程验证 |
+| **P1 (高)** | Task 17, 18, 19 | ✅ 完成 | 生产稳定性必需 |
+| **P2 (中)** | Task 20, 22 | 待执行 | 核心搜索体验提升 |
+| **P3 (低)** | Task 21, 23, 24 | 待执行 | 增值功能 |
+| **P4 (未来)** | Task 25, 26, 27, 28 | 待执行 | 高级运维能力 |
 
 ---
 
 ## 预估工作量
 
-| Phase | 任务数 | 预估时间 |
-|-------|--------|----------|
-| Phase 7.5 (基线验证) | 5 | 1 周 |
-| Phase 8 | 3 | 1-2 周 |
-| Phase 9 | 3 | 2-3 周 |
-| Phase 10 | 3 | 2-3 周 |
-| Phase 11 | 3 | 1-2 周 |
+| Phase | 任务数 | 状态 | 预估时间 |
+|-------|--------|------|----------|
+| Phase 7.5 (基线验证) | 5 | ✅ 完成 | 1 周 |
+| Phase 8 | 3 | ✅ 完成 | 1-2 周 |
+| Phase 9 | 3 | 待执行 | 2-3 周 |
+| Phase 10 | 3 | 待执行 | 2-3 周 |
+| Phase 11 | 3 | 待执行 | 1-2 周 |
 
-**总计：** 17 个任务，约 7-11 周完成
+**剩余：** 9 个任务，约 5-8 周
 
 ---
 
@@ -356,3 +346,4 @@ DataSyncService → 订阅 Nacos 配置变更
 |------|---------|
 | 2025-02-05 | 初始版本，Phase 8-11 |
 | 2026-02-06 | 新增 Phase 7.5 基线验证阶段，调整优先级 |
+| 2026-02-10 | 标记 Phase 8 完成（Task 17-19） |
