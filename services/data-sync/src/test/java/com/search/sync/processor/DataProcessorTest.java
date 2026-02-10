@@ -1,5 +1,6 @@
 package com.search.sync.processor;
 
+import com.search.sync.config.FieldConfigService;
 import com.search.sync.vectorization.VectorizationQueue;
 import com.search.sync.vectorization.VectorizationTask;
 import com.search.sync.writer.ESWriter;
@@ -28,6 +29,9 @@ class DataProcessorTest {
     @Mock
     private VectorizationQueue mockVectorizationQueue;
 
+    @Mock
+    private FieldConfigService mockFieldConfigService;
+
     private DataProcessor dataProcessor;
 
     @BeforeEach
@@ -36,6 +40,29 @@ class DataProcessorTest {
         dataProcessor = new DataProcessor(mockEsWriter);
         ReflectionTestUtils.setField(dataProcessor, "vectorizationQueue", mockVectorizationQueue);
         ReflectionTestUtils.setField(dataProcessor, "vectorizationEnabled", true);
+        ReflectionTestUtils.setField(dataProcessor, "fieldConfigService", mockFieldConfigService);
+
+        // Configure mock to return different configs based on index name
+        when(mockFieldConfigService.getVectorConfigs(anyString()))
+            .thenAnswer(invocation -> {
+                String indexName = invocation.getArgument(0);
+                if ("products".equals(indexName)) {
+                    return java.util.List.of(
+                        new FieldConfigService.FieldVectorConfig(
+                            java.util.List.of("title", "description"),
+                            "combined_vector"
+                        )
+                    );
+                } else if ("articles".equals(indexName)) {
+                    return java.util.List.of(
+                        new FieldConfigService.FieldVectorConfig(
+                            java.util.List.of("content"),
+                            "content_vector"
+                        )
+                    );
+                }
+                return java.util.List.of();
+            });
     }
 
     @AfterEach
