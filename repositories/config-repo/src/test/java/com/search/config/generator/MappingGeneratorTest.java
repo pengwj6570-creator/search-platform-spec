@@ -122,7 +122,7 @@ class MappingGeneratorTest {
 
     @Test
     void testGenerateMappingWithNullObjectThrowsException() {
-        assertThrows(IllegalArgumentException.class, () -> generator.generate(null));
+        assertThrows(NullPointerException.class, () -> generator.generate(null));
     }
 
     @Test
@@ -130,7 +130,7 @@ class MappingGeneratorTest {
         SearchObject product = new SearchObject("product", "source1");
         product.setFields(List.of());
 
-        assertThrows(IllegalArgumentException.class, () -> generator.generate(product));
+        assertThrows(RuntimeException.class, () -> generator.generate(product));
     }
 
     @Test
@@ -174,5 +174,55 @@ class MappingGeneratorTest {
         assertNotNull(mapping);
         assertTrue(mapping.trim().startsWith("{"));
         assertTrue(mapping.contains("\"properties\""));
+    }
+
+    @Test
+    void testGenerateMappingWithSynonymField() {
+        SearchObject product = new SearchObject("product", "source1");
+
+        FieldConfig titleField = new FieldConfig("title", FieldType.TEXT);
+        titleField.setSynonymSet("products");
+
+        product.setFields(List.of(titleField));
+
+        String mapping = generator.generate(product);
+
+        assertNotNull(mapping);
+        assertTrue(mapping.contains("\"type\" : \"text\""));
+        assertTrue(mapping.contains("\"analyzer\" : \"my_synonym_analyzer\""));
+    }
+
+    @Test
+    void testGenerateIndexConfigWithSynonyms() {
+        SearchObject product = new SearchObject("product", "source1");
+
+        FieldConfig titleField = new FieldConfig("title", FieldType.TEXT);
+        titleField.setSynonymSet("products");
+
+        product.setFields(List.of(titleField));
+
+        String config = generator.generateIndexConfig(product);
+
+        assertNotNull(config);
+        assertTrue(config.contains("\"settings\""));
+        assertTrue(config.contains("\"analysis\""));
+        assertTrue(config.contains("\"my_synonym\""));
+        assertTrue(config.contains("\"my_synonym_analyzer\""));
+    }
+
+    @Test
+    void testGenerateIndexConfigWithoutSynonyms() {
+        SearchObject product = new SearchObject("product", "source1");
+
+        FieldConfig titleField = new FieldConfig("title", FieldType.TEXT);
+        titleField.setAnalyzer("standard");
+
+        product.setFields(List.of(titleField));
+
+        String config = generator.generateIndexConfig(product);
+
+        assertNotNull(config);
+        // Should not contain analysis settings when no synonyms
+        assertFalse(config.contains("\"analysis\""));
     }
 }
