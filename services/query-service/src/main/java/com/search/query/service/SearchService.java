@@ -2,6 +2,7 @@ package com.search.query.service;
 
 import com.search.query.abtest.ExperimentConfig;
 import com.search.query.abtest.ExperimentService;
+import com.search.query.analytics.SearchAnalytics;
 import com.search.query.cache.SearchCacheService;
 import com.search.query.model.SearchRequest;
 import com.search.query.model.SearchResponse;
@@ -44,6 +45,9 @@ public class SearchService {
 
     @Autowired(required = false)
     private ExperimentService experimentService;
+
+    @Autowired(required = false)
+    private SearchAnalytics analytics;
 
     public SearchService(OpenSearchClient client) {
         this.client = client;
@@ -154,10 +158,23 @@ public class SearchService {
                 cacheService.put(request, result);
             }
 
+            // Record analytics
+            if (analytics != null) {
+                analytics.recordSearch(request.getAppKey(), request, result, result.getTook(), false);
+            }
+
             return result;
 
         } catch (Exception e) {
             log.error("Search failed: appKey={}, query={}", request.getAppKey(), request.getQuery(), e);
+
+            // Record error in analytics
+            if (analytics != null) {
+                SearchResponse errorResult = new SearchResponse();
+                errorResult.setTotal(0);
+                analytics.recordSearch(request.getAppKey(), request, errorResult, 0, true);
+            }
+
             throw new RuntimeException("Search failed", e);
         }
     }
