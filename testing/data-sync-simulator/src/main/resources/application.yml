@@ -1,0 +1,23 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: data-sync-simulator
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+
+simulator:
+  topic: data-change-events
+  batch-size: 100
+  delay-ms: 100
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics

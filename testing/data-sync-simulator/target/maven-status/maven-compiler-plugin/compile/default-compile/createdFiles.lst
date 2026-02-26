@@ -1,0 +1,4 @@
+com\search\testing\SimulatorController.class
+com\search\testing\SimulatorApplication.class
+com\search\testing\TestDataGenerator.class
+com\search\testing\CdcSimulator.class

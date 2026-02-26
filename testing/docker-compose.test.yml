@@ -1,0 +1,35 @@
+# testing/docker-compose.test.yml
+version: '3.8'
+
+services:
+  # Test Simulator
+  test-simulator:
+    build:
+      context: ./data-sync-simulator
+      dockerfile: Dockerfile
+    container_name: test-simulator
+    ports:
+      - "8085:8085"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
+    depends_on:
+      - kafka
+    networks:
+      - search-net
+
+  # Test Dashboard
+  test-dashboard:
+    build:
+      context: ./test-dashboard
+      dockerfile: Dockerfile
+    container_name: test-dashboard
+    ports:
+      - "3001:80"
+    networks:
+      - search-net
+
+networks:
+  search-net:
+    external: true
+    name: docker_search-net
